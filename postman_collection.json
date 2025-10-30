@@ -1,0 +1,88 @@
+{
+  "info": {
+    "name": "LawVriksh Agentic Backend",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8000/health",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8000",
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "Analyze Blogs",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Content-Type", "value": "application/json"},
+          {"key": "x-api-key", "value": "{{API_KEY}}"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"blogs\": [\n    \"AI is transforming legal research with efficiency and accuracy.\",\n    \"Sustainability and ethics are central to modern AI deployment.\"\n  ]\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8000/api/analyze-blogs",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8000",
+          "path": ["api", "analyze-blogs"]
+        }
+      }
+    },
+    {
+      "name": "Recommend Keywords",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Content-Type", "value": "application/json"},
+          {"key": "x-api-key", "value": "{{API_KEY}}"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"draft_text\": \"This draft explores AI regulation and fairness in legal systems.\",\n  \"cursor_context\": \"typing in intro\",\n  \"user_profile\": {\n    \"preferred_topics\": [\"law\", \"AI ethics\"],\n    \"reading_level\": \"intermediate\"\n  }\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8000/api/recommend-keywords",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8000",
+          "path": ["api", "recommend-keywords"]
+        }
+      }
+    },
+    {
+      "name": "Orchestrate",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Content-Type", "value": "application/json"},
+          {"key": "x-api-key", "value": "{{API_KEY}}"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"draft_text\": \"We review case law and AI compliance standards.\",\n  \"cursor_context\": \"paragraph 2\",\n  \"user_profile\": {\n    \"preferred_topics\": [\"AI regulation\", \"legal compliance\"]\n  }\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8000/api/orchestrate",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8000",
+          "path": ["api", "orchestrate"]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {"key": "API_KEY", "value": "changeme"}
+  ]
+}
