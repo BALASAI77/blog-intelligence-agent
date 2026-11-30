@@ -1,80 +1,94 @@
-# LawVriksh Agentic Blog Support System – Backend Report
+# Blog Intelligence Agent – Technical Report
+
+A multi-agent backend (FastAPI + LangGraph) that analyzes blog content and recommends keywords in real time while a writer drafts.
 
 ## 1. Architecture Overview
 - FastAPI app in `src/main.py`, routes in `src/api/routes.py`, security in `src/api/security.py`.
-- Agents in `src/agents/` orchestrated by LangGraph (`orchestrator.py`).
-- LLM abstraction in `src/services/llm_client.py` with retry and token metrics (supports Gemini and OpenAI; default Gemini).
+- Agents in `src/agents/`, orchestrated by LangGraph (`orchestrator.py`).
+- LLM abstraction in `src/services/llm_client.py` with retries and token metrics (supports Gemini and OpenAI; default Gemini).
 - Scoring utilities in `src/services/scoring.py`; helpers in `src/services/utils.py`.
-- Config via `src/config.py` using environment variables (dotenv supported).
+- Configuration in `src/config.py` via environment variables (dotenv supported).
 
 ## 2. API Endpoints
-- POST `/api/analyze-blogs`: Analyzes sentiment, detects key topics, suggests keywords per blog and returns readability, relevance, profile match, and final score.
-- POST `/api/recommend-keywords`: Suggests keywords for a draft; returns recommendations with readability and relevance metrics and token usage.
-- POST `/api/orchestrate`: Runs the agentic workflow combining prior analyses with live keyword suggestions.
-- All responses follow `{status, data, token_usage}` structure.
+- `POST /api/analyze-blogs`: analyzes sentiment, detects key topics, suggests keywords per blog, and returns readability, relevance, profile match and a final score.
+- `POST /api/recommend-keywords`: suggests keywords for a draft; returns recommendations with readability and relevance metrics and token usage.
+- `POST /api/orchestrate`: runs the agentic workflow, combining prior analyses with live keyword suggestions.
+- All responses follow the structure `{status, data, token_usage}`.
 
 ## 3. Security
-- Dual-mode auth: `x-api-key` header or Bearer JWT; both optional in non-production (dev friendly). Configure `API_KEY`, `JWT_SECRET`, `JWT_ALG`.
+- Dual-mode auth: `x-api-key` header or Bearer JWT.
+- Both are optional in non-production environments (developer friendly); enforce them in production.
+- Configure with `API_KEY`, `JWT_SECRET`, `JWT_ALG`.
 
 ## 4. Agentic Workflow (LangGraph)
-Nodes:
-- User Input → Analysis → Suggestion → Feedback → END
-- Analysis: Optionally analyzes prior blogs to refine context.
-- Suggestion: Generates keyword recommendations.
-- Feedback: Highlights weak sections (readability heuristic) and attaches note.
-- Exponential backoff retry in LLM client (1s, 2s, 4s).
+Flow: User Input → Analysis → Suggestion → Feedback → END
+
+- **Analysis:** optionally analyzes prior blogs to refine context.
+- **Suggestion:** generates keyword recommendations.
+- **Feedback:** highlights weak sections (readability heuristic) and attaches a note.
+- LLM calls use exponential backoff retry (1s, 2s, 4s).
 
 ## 5. LLM Integration
-- Provider: Gemini (default, `gemini-1.5-flash`), configurable via `LLM_PROVIDER` and `LLM_MODEL`. OpenAI supported as fallback.
-- Rationale for Gemini:
-  - Strong JSON compliance with `response_mime_type: application/json` reduces parsing errors.
-  - Competitive cost/latency, suitable for real-time assist.
+- **Provider:** Gemini by default (`gemini-1.5-flash`), configurable via `LLM_PROVIDER` and `LLM_MODEL`. OpenAI is supported as an alternative.
+- **Why Gemini:**
+  - Strong JSON compliance with `response_mime_type: application/json`, which reduces parsing errors.
+  - Competitive cost and latency, suitable for real-time assistance.
   - Rich usage metadata (`prompt_token_count`, `candidates_token_count`, `total_token_count`) for accurate reporting.
-- Prompt templates:
-  - System instruction defines role and strict JSON requirement.
-  - User contains only the raw text/context and the directive “Return JSON only” to minimize tokens.
-- Token usage:
-  - Prefer provider-reported usage; fallback to `tiktoken` estimate when unavailable.
+- **Prompt design:**
+  - The system instruction defines the role and a strict JSON requirement.
+  - The user message contains only the raw text/context plus the directive "Return JSON only" to minimize tokens.
+- **Token usage:** provider-reported usage is preferred; a `tiktoken` estimate is the fallback when unavailable.
 
 ## 6. Scoring System
-- Readability: `textstat.flesch_reading_ease` (0–100).
-- Keyword relevance: cosine similarity (TF-IDF) between existing topics and suggested keywords (0–1).
-- Profile match: Jaccard overlap between user topics and detected/suggested (0–1).
-- Final score: `0.5 * Relevance + 0.3 * Readability + 0.2 * ProfileMatch` with relevance/profile scaled to 0–100; clamped to [0, 100].
+- **Readability:** `textstat.flesch_reading_ease` (0–100).
+- **Keyword relevance:** cosine similarity (TF-IDF) between existing topics and suggested keywords (0–1).
+- **Profile match:** Jaccard overlap between user topics and detected/suggested topics (0–1).
+- **Final score:** `0.5 * Relevance + 0.3 * Readability + 0.2 * ProfileMatch`, with relevance and profile match scaled to 0–100, clamped to [0, 100].
 
 ## 7. Token Efficiency
-- Techniques:
-  - Compact system prompts; no extraneous formatting.
-  - Explicit JSON output setting for Gemini.
-  - Limit context (max 3 prior blogs) in orchestrator.
-- Metrics: Each response reports `prompt_tokens`, `completion_tokens`, `total_tokens`.
+- Compact system prompts with no extraneous formatting.
+- Explicit JSON output mode for Gemini.
+- Context limited to a maximum of 3 prior blogs in the orchestrator.
+- Every response reports `prompt_tokens`, `completion_tokens` and `total_tokens`.
 
-## 8. Error Handling & Retries
-- `exponential_backoff_retry` decorator with 3 attempts (1s, 2s, 4s); surfaces final error.
-- Graceful fallback JSON parsing with bracket slicing.
+## 8. Error Handling and Retries
+- `exponential_backoff_retry` decorator: 3 attempts (1s, 2s, 4s), then the final error is surfaced.
+- Graceful fallback JSON parsing using bracket slicing.
+- Fallback keyword generation (multi-word phrases) when LLM output is sparse.
 
-## 9. Local Development
+## 9. What Broke the First Time (and the Fix)
+> TODO: replace with your real experience before submitting. Suggested structure:
+> - **Symptom:** what you observed (e.g. malformed JSON, timeouts, empty keyword lists).
+> - **Root cause:** what was actually going wrong.
+> - **Fix:** what you changed (e.g. JSON mode, retries, bracket-slicing parser, fallbacks).
+> - **Lesson:** what you would do differently next time.
+
+## 10. Local Development
 - Install: `pip install -r requirements.txt`
 - Run: `uvicorn src.main:app --reload`
-- Env vars: create `.env` with for Gemini (default):
+- Create a `.env` for Gemini (default):
   - `GEMINI_API_KEY=...`
   - `LLM_PROVIDER=gemini`
   - `LLM_MODEL=gemini-1.5-flash`
   - `API_KEY=changeme`, `JWT_SECRET=...`, `ENV=development`
 - For OpenAI instead, set `LLM_PROVIDER=openai`, `OPENAI_API_KEY=...`, and an OpenAI model.
 
-## 10. (Optional) Assignment 2 Proposal – Agentic Comment Moderation System
-- Feature Identification: Manual moderation of comments is slow/inconsistent.
-- Agent Design:
+## 11. Known Limitations
+- No automated test suite yet.
+- Stateless: no persistent storage of analyses.
+- Output quality depends on the chosen LLM and prompt design.
+
+## 12. Future Work: Agentic Comment Moderation
+- **Problem:** manual moderation of comments is slow and inconsistent.
+- **Agent design:**
   - Inputs: comment text, author metadata, thread context.
   - Decisions: toxicity, spam likelihood, policy violation.
-  - Outputs: labels (toxic/spam/ok), confidence, suggested response or action (hide, warn, auto-reply).
-- Workflow:
-  - Ingest → LLMClassification → PolicyCheck → SuggestAction → HumanReview → (Approve|Override)
-- Impact:
-  - Benefits: faster moderation, consistent policy adherence; Risks: false positives/negatives.
-  - Mitigations: confidence thresholds, human-in-the-loop override, audit logs.
-- Pseudocode:
+  - Outputs: label (toxic/spam/ok), confidence, and a suggested action (hide, warn, auto-reply).
+- **Workflow:**
+
 ```text
-UserComment → LLMModeration → PolicyCheck → SuggestAction → HumanReview → (Approve|Override)
+Ingest → LLM Classification → Policy Check → Suggest Action → Human Review → (Approve | Override)
 ```
+
+- **Impact:** faster moderation and more consistent policy adherence. Risks are false positives and false negatives.
+- **Mitigations:** confidence thresholds, human-in-the-loop override, and audit logs.
